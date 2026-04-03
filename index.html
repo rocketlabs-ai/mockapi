@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MockAPI — Instant Mock JSON APIs</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0e17;--surface:#111827;--surface2:#1a2235;--surface3:#243049;
+  --border:#2a3a5c;--border-focus:#3b82f6;
+  --text:#e2e8f0;--text-dim:#94a3b8;--text-bright:#f8fafc;
+  --accent:#3b82f6;--accent-hover:#2563eb;
+  --green:#10b981;--red:#ef4444;--yellow:#f59e0b;--purple:#a78bfa;
+  --get:#10b981;--post:#3b82f6;--put:#f59e0b;--delete:#ef4444;
+  --radius:8px;--radius-lg:12px;
+  --font-mono:'Courier New',Consolas,monospace;
+  --font-sans:system-ui,-apple-system,sans-serif;
+}
+html{font-size:15px}
+body{background:var(--bg);color:var(--text);font-family:var(--font-sans);min-height:100vh;display:flex;flex-direction:column}
+a{color:var(--accent);text-decoration:none}
+button{cursor:pointer;font-family:inherit;border:none;background:none;color:inherit}
+input,select,textarea{font-family:inherit;font-size:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px 12px;outline:none;transition:border-color .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--border-focus)}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2394a3b8'%3E%3Cpath d='M6 8L1 3h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px}
+textarea{resize:vertical;font-family:var(--font-mono);font-size:13px;line-height:1.5;tab-size:2}
+
+.container{max-width:1100px;width:100%;margin:0 auto;padding:0 20px}
+header{padding:24px 0 16px;border-bottom:1px solid var(--border)}
+header h1{font-size:1.6rem;font-weight:700;color:var(--text-bright);display:flex;align-items:center;gap:10px}
+header h1 span.logo{color:var(--accent);font-family:var(--font-mono)}
+header p{color:var(--text-dim);margin-top:4px;font-size:.9rem}
+
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;padding:16px 0;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:var(--radius);font-size:.85rem;font-weight:500;transition:background .15s,opacity .15s}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-hover)}
+.btn-secondary{background:var(--surface2);border:1px solid var(--border);color:var(--text)}
+.btn-secondary:hover{background:var(--surface3)}
+.btn-danger{background:var(--red);color:#fff}
+.btn-danger:hover{opacity:.85}
+.btn svg{width:16px;height:16px;fill:currentColor}
+
+.main-grid{display:grid;grid-template-columns:320px 1fr;gap:20px;padding:20px 0;flex:1}
+@media(max-width:768px){.main-grid{grid-template-columns:1fr}}
+
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+.panel-header{padding:12px 16px;border-bottom:1px solid var(--border);font-weight:600;font-size:.9rem;display:flex;align-items:center;justify-content:space-between}
+
+.endpoint-list{overflow-y:auto;max-height:calc(100vh - 300px)}
+.endpoint-item{padding:12px 16px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;align-items:center;gap:10px;transition:background .1s}
+.endpoint-item:hover{background:var(--surface2)}
+.endpoint-item.active{background:var(--surface3);border-left:3px solid var(--accent)}
+.method-badge{font-family:var(--font-mono);font-size:.7rem;font-weight:700;padding:3px 8px;border-radius:4px;min-width:52px;text-align:center;color:#fff;text-transform:uppercase}
+.method-GET{background:var(--get)}
+.method-POST{background:var(--post)}
+.method-PUT{background:var(--put)}
+.method-DELETE{background:var(--delete)}
+.endpoint-path{font-family:var(--font-mono);font-size:.85rem;color:var(--text);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.endpoint-status{font-size:.75rem;color:var(--text-dim);font-family:var(--font-mono)}
+.endpoint-actions{display:flex;gap:4px}
+.endpoint-actions button{padding:4px;border-radius:4px;opacity:.5;transition:opacity .15s}
+.endpoint-actions button:hover{opacity:1}
+.endpoint-actions svg{width:14px;height:14px}
+
+.editor-area{display:flex;flex-direction:column}
+.editor-form{padding:16px;display:flex;flex-direction:column;gap:14px;flex:1}
+.form-row{display:flex;gap:10px;align-items:flex-start}
+.form-row.three>*:nth-child(1){width:120px;flex-shrink:0}
+.form-row.three>*:nth-child(2){flex:1}
+.form-row.three>*:nth-child(3){width:90px;flex-shrink:0}
+label{font-size:.8rem;color:var(--text-dim);display:block;margin-bottom:4px;font-weight:500}
+.json-editor{min-height:240px;flex:1}
+.json-error{color:var(--red);font-size:.75rem;margin-top:2px;min-height:16px}
+.form-actions{display:flex;gap:8px;justify-content:flex-end;padding-top:8px;border-top:1px solid var(--border)}
+
+.preview-panel{padding:16px}
+.preview-header{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.preview-status{font-family:var(--font-mono);font-size:.85rem;padding:4px 10px;border-radius:4px;font-weight:600}
+.preview-status.s2xx{background:rgba(16,185,129,.15);color:var(--green)}
+.preview-status.s3xx{background:rgba(245,158,11,.15);color:var(--yellow)}
+.preview-status.s4xx{background:rgba(239,68,68,.15);color:var(--red)}
+.preview-status.s5xx{background:rgba(167,139,250,.15);color:var(--purple)}
+.preview-url{font-family:var(--font-mono);font-size:.8rem;color:var(--text-dim);word-break:break-all}
+.preview-body{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:16px;font-family:var(--font-mono);font-size:.8rem;line-height:1.6;overflow-x:auto;white-space:pre-wrap;max-height:60vh;overflow-y:auto;color:var(--text)}
+
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;text-align:center;color:var(--text-dim)}
+.empty-state svg{width:48px;height:48px;margin-bottom:16px;opacity:.3}
+.empty-state p{margin-top:8px;font-size:.85rem}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px;opacity:0;pointer-events:none;transition:opacity .15s}
+.modal-overlay.open{opacity:1;pointer-events:auto}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);max-width:600px;width:100%;max-height:80vh;overflow-y:auto;padding:24px}
+.modal h2{font-size:1.1rem;margin-bottom:16px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+
+.template-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.template-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:14px;cursor:pointer;transition:border-color .15s,background .15s}
+.template-card:hover{border-color:var(--accent);background:var(--surface3)}
+.template-card h3{font-size:.9rem;margin-bottom:4px}
+.template-card p{font-size:.75rem;color:var(--text-dim)}
+
+.share-url{width:100%;padding:10px 12px;font-family:var(--font-mono);font-size:.8rem;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);margin:12px 0}
+.copy-feedback{color:var(--green);font-size:.8rem;min-height:20px}
+
+.toast{position:fixed;bottom:24px;right:24px;background:var(--green);color:#fff;padding:10px 20px;border-radius:var(--radius);font-size:.85rem;opacity:0;transform:translateY(10px);transition:all .2s;pointer-events:none;z-index:200}
+.toast.show{opacity:1;transform:translateY(0)}
+
+footer{padding:16px 0;text-align:center;color:var(--text-dim);font-size:.75rem;border-top:1px solid var(--border)}
+
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+
+@media(max-width:768px){
+  .form-row.three{flex-direction:column}
+  .form-row.three>*{width:100%!important}
+  .toolbar{justify-content:center}
+  .endpoint-list{max-height:250px}
+}
+
+.json-key{color:#7dd3fc}
+.json-string{color:#86efac}
+.json-number{color:#fbbf24}
+.json-bool{color:#c084fc}
+.json-null{color:#94a3b8}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="container">
+    <h1><span class="logo">{&nbsp;}</span> MockAPI</h1>
+    <p>Build mock JSON API responses instantly. No server required.</p>
+  </div>
+</header>
+
+<div class="container">
+  <div class="toolbar">
+    <button class="btn btn-primary" onclick="addNewEndpoint()">
+      <svg viewBox="0 0 16 16"><path d="M8 2a1 1 0 011 1v4h4a1 1 0 110 2H9v4a1 1 0 11-2 0V9H3a1 1 0 010-2h4V3a1 1 0 011-1z"/></svg>
+      New Endpoint
+    </button>
+    <button class="btn btn-secondary" onclick="openTemplates()">
+      <svg viewBox="0 0 16 16"><path d="M2 3a1 1 0 011-1h10a1 1 0 011 1v1H2V3zm0 3h12v7a1 1 0 01-1 1H3a1 1 0 01-1-1V6z"/></svg>
+      Templates
+    </button>
+    <button class="btn btn-secondary" onclick="openImport()">
+      <svg viewBox="0 0 16 16"><path d="M3 2a1 1 0 00-1 1v10a1 1 0 001 1h10a1 1 0 001-1V3a1 1 0 00-1-1H3zm5 3a1 1 0 011 1v2.586l.793-.793a1 1 0 111.414 1.414l-2.5 2.5a1 1 0 01-1.414 0l-2.5-2.5a1 1 0 111.414-1.414L7 8.586V6a1 1 0 011-1z"/></svg>
+      Import
+    </button>
+    <button class="btn btn-secondary" onclick="shareEndpoints()">
+      <svg viewBox="0 0 16 16"><path d="M11 3a3 3 0 11-1.673 5.494L6.99 9.664a3.014 3.014 0 010 .672l2.337 1.17a3 3 0 11-.894 1.788l-2.337-1.17a3 3 0 110-4.248l2.337-1.17A3 3 0 0111 3z"/></svg>
+      Share
+    </button>
+    <button class="btn btn-secondary" onclick="exportEndpoints()">
+      <svg viewBox="0 0 16 16"><path d="M8 2a1 1 0 011 1v4.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 011.414-1.414L7 7.586V3a1 1 0 011-1zM3 12a1 1 0 100 2h10a1 1 0 100-2H3z"/></svg>
+      Export
+    </button>
+    <button class="btn btn-danger" onclick="clearAll()" id="clearBtn" style="display:none">
+      <svg viewBox="0 0 16 16"><path d="M5 2a1 1 0 011-1h4a1 1 0 011 1h3a1 1 0 110 2H2a1 1 0 110-2h3zm-1 4a1 1 0 012 0v6a1 1 0 11-2 0V6zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V6a1 1 0 00-1-1z"/></svg>
+      Clear All
+    </button>
+  </div>
+
+  <div class="main-grid">
+    <div class="panel">
+      <div class="panel-header">
+        Endpoints
+        <span id="endpointCount" style="font-size:.75rem;color:var(--text-dim);font-weight:400"></span>
+      </div>
+      <div class="endpoint-list" id="endpointList">
+        <div class="empty-state" id="emptyList">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6v12m6-6H6"/><circle cx="12" cy="12" r="10"/></svg>
+          <strong>No endpoints yet</strong>
+          <p>Add one or pick a template to get started.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel editor-area">
+      <div class="panel-header" id="editorHeader">Endpoint Editor</div>
+      <div class="editor-form" id="editorForm">
+        <div class="form-row three">
+          <div>
+            <label for="methodSelect">Method</label>
+            <select id="methodSelect">
+              <option value="GET">GET</option>
+              <option value="POST">POST</option>
+              <option value="PUT">PUT</option>
+              <option value="DELETE">DELETE</option>
+            </select>
+          </div>
+          <div>
+            <label for="pathInput">Path</label>
+            <input type="text" id="pathInput" placeholder="/api/users" spellcheck="false">
+          </div>
+          <div>
+            <label for="statusInput">Status</label>
+            <input type="number" id="statusInput" value="200" min="100" max="599">
+          </div>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column">
+          <label for="bodyEditor">Response Body (JSON)</label>
+          <textarea class="json-editor" id="bodyEditor" spellcheck="false" placeholder='{ "message": "Hello, world!" }'></textarea>
+          <div class="json-error" id="jsonError"></div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-secondary" onclick="cancelEdit()">Cancel</button>
+          <button class="btn btn-primary" id="saveBtn" onclick="saveEndpoint()">Save Endpoint</button>
+        </div>
+      </div>
+      <div class="preview-panel" id="previewPanel" style="display:none">
+        <div class="preview-header">
+          <span class="method-badge" id="previewMethod"></span>
+          <span class="preview-url" id="previewPath"></span>
+          <span class="preview-status" id="previewStatus"></span>
+        </div>
+        <div class="preview-body" id="previewBody"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="shareModal">
+  <div class="modal">
+    <h2>Share Mock API</h2>
+    <p style="font-size:.85rem;color:var(--text-dim)">Anyone with this URL will see your mock endpoints. No server needed &mdash; the config is encoded in the URL hash.</p>
+    <input type="text" class="share-url" id="shareUrl" readonly onclick="this.select()">
+    <div class="copy-feedback" id="copyFeedback"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('shareModal')">Close</button>
+      <button class="btn btn-primary" onclick="copyShareUrl()">Copy URL</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="importModal">
+  <div class="modal">
+    <h2>Import API Response</h2>
+    <p style="font-size:.85rem;color:var(--text-dim);margin-bottom:12px">Paste a JSON response to create a mock endpoint from it.</p>
+    <div>
+      <label for="importPath">Endpoint Path</label>
+      <input type="text" id="importPath" placeholder="/api/resource" style="width:100%;margin-bottom:10px">
+    </div>
+    <div>
+      <label for="importBody">JSON Response</label>
+      <textarea id="importBody" style="width:100%;min-height:180px;font-family:var(--font-mono);font-size:13px" placeholder='Paste JSON here...'></textarea>
+      <div class="json-error" id="importJsonError"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('importModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="importEndpoint()">Import</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="templateModal">
+  <div class="modal" style="max-width:700px">
+    <h2>Endpoint Templates</h2>
+    <p style="font-size:.85rem;color:var(--text-dim);margin-bottom:14px">Pick a template to add pre-built endpoints.</p>
+    <div class="template-grid" id="templateGrid"></div>
+    <div class="modal-actions" style="margin-top:16px">
+      <button class="btn btn-secondary" onclick="closeModal('templateModal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<footer>
+  <div class="container">Built by Rocket Labs AI</div>
+</footer>
+
+<script>
+let endpoints = [];
+let editingIndex = -1;
+let activeIndex = -1;
+
+const TEMPLATES = [
+  {
+    name: "User List",
+    desc: "GET /api/users — paginated user collection",
+    endpoints: [{
+      method: "GET", path: "/api/users", status: 200,
+      body: JSON.stringify({
+        data: [
+          { id: 1, name: "Alice Johnson", email: "alice@example.com", role: "admin" },
+          { id: 2, name: "Bob Smith", email: "bob@example.com", role: "user" },
+          { id: 3, name: "Carol White", email: "carol@example.com", role: "user" }
+        ],
+        meta: { page: 1, per_page: 20, total: 3, total_pages: 1 }
+      }, null, 2)
+    }]
+  },
+  {
+    name: "Auth Response",
+    desc: "POST /api/auth/login — JWT token response",
+    endpoints: [{
+      method: "POST", path: "/api/auth/login", status: 200,
+      body: JSON.stringify({
+        access_token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ",
+        token_type: "Bearer",
+        expires_in: 3600,
+        refresh_token: "dGhpcyBpcyBhIHJlZnJlc2ggdG9rZW4",
+        user: { id: 1, name: "John Doe", email: "john@example.com" }
+      }, null, 2)
+    }]
+  },
+  {
+    name: "Paginated Results",
+    desc: "GET /api/products — cursor-based pagination",
+    endpoints: [{
+      method: "GET", path: "/api/products", status: 200,
+      body: JSON.stringify({
+        data: [
+          { id: "prod_001", name: "Widget Pro", price: 29.99, currency: "USD", in_stock: true },
+          { id: "prod_002", name: "Gadget Lite", price: 14.50, currency: "USD", in_stock: true },
+          { id: "prod_003", name: "Thingamajig", price: 49.99, currency: "USD", in_stock: false }
+        ],
+        pagination: { cursor: "eyJpZCI6M30=", has_more: true, limit: 3 }
+      }, null, 2)
+    }]
+  },
+  {
+    name: "Error Responses",
+    desc: "400, 401, 404, 500 error mocks",
+    endpoints: [
+      { method: "GET", path: "/api/errors/bad-request", status: 400, body: JSON.stringify({ error: { code: "BAD_REQUEST", message: "Invalid query parameter 'sort'. Expected one of: asc, desc.", details: [{ field: "sort", issue: "invalid_value" }] } }, null, 2) },
+      { method: "GET", path: "/api/errors/unauthorized", status: 401, body: JSON.stringify({ error: { code: "UNAUTHORIZED", message: "Authentication required. Please provide a valid Bearer token." } }, null, 2) },
+      { method: "GET", path: "/api/errors/not-found", status: 404, body: JSON.stringify({ error: { code: "NOT_FOUND", message: "The requested resource was not found.", request_id: "req_abc123" } }, null, 2) },
+      { method: "GET", path: "/api/errors/server-error", status: 500, body: JSON.stringify({ error: { code: "INTERNAL_SERVER_ERROR", message: "An unexpected error occurred. Please try again later.", request_id: "req_xyz789" } }, null, 2) }
+    ]
+  },
+  {
+    name: "CRUD Resource",
+    desc: "Full CRUD for /api/posts",
+    endpoints: [
+      { method: "GET", path: "/api/posts", status: 200, body: JSON.stringify({ data: [{ id: 1, title: "Hello World", body: "My first post", author_id: 1, created_at: "2026-01-15T10:30:00Z" }], meta: { total: 1 } }, null, 2) },
+      { method: "POST", path: "/api/posts", status: 201, body: JSON.stringify({ id: 2, title: "New Post", body: "Created via API", author_id: 1, created_at: "2026-04-02T12:00:00Z" }, null, 2) },
+      { method: "PUT", path: "/api/posts/:id", status: 200, body: JSON.stringify({ id: 1, title: "Updated Title", body: "Updated content", author_id: 1, updated_at: "2026-04-02T12:05:00Z" }, null, 2) },
+      { method: "DELETE", path: "/api/posts/:id", status: 204, body: "" }
+    ]
+  },
+  {
+    name: "Webhook Payload",
+    desc: "POST /webhooks/payment — event payload",
+    endpoints: [{
+      method: "POST", path: "/webhooks/payment", status: 200,
+      body: JSON.stringify({
+        event: "payment.completed",
+        id: "evt_1234567890",
+        created: 1743552000,
+        data: {
+          payment_id: "pay_abc123",
+          amount: 9999,
+          currency: "usd",
+          status: "succeeded",
+          customer: { id: "cus_xyz", email: "buyer@example.com" }
+        }
+      }, null, 2)
+    }]
+  }
+];
+
+function init() {
+  loadFromHash();
+  renderList();
+  renderTemplateGrid();
+  showEditorOrPreview();
+}
+
+function loadFromHash() {
+  const hash = location.hash.slice(1);
+  if (!hash) return;
+  try {
+    const decoded = decodeURIComponent(hash);
+    const parsed = JSON.parse(atob(decoded));
+    if (Array.isArray(parsed)) {
+      endpoints = parsed;
+    }
+  } catch (e) {
+    try {
+      const parsed = JSON.parse(decodeURIComponent(hash));
+      if (Array.isArray(parsed)) endpoints = parsed;
+    } catch (e2) {}
+  }
+}
+
+function saveToHash() {
+  if (endpoints.length === 0) {
+    history.replaceState(null, '', location.pathname);
+    return;
+  }
+  const encoded = btoa(JSON.stringify(endpoints));
+  history.replaceState(null, '', '#' + encodeURIComponent(encoded));
+}
+
+function renderList() {
+  const list = document.getElementById('endpointList');
+  const empty = document.getElementById('emptyList');
+  const count = document.getElementById('endpointCount');
+  const clearBtn = document.getElementById('clearBtn');
+
+  if (endpoints.length === 0) {
+    empty.style.display = 'flex';
+    count.textContent = '';
+    clearBtn.style.display = 'none';
+    list.querySelectorAll('.endpoint-item').forEach(el => el.remove());
+    return;
+  }
+
+  empty.style.display = 'none';
+  count.textContent = endpoints.length + ' endpoint' + (endpoints.length !== 1 ? 's' : '');
+  clearBtn.style.display = 'inline-flex';
+
+  const items = endpoints.map((ep, i) => `
+    <div class="endpoint-item ${i === activeIndex ? 'active' : ''}" onclick="selectEndpoint(${i})" data-index="${i}">
+      <span class="method-badge method-${ep.method}">${ep.method}</span>
+      <span class="endpoint-path">${escHtml(ep.path)}</span>
+      <span class="endpoint-status">${ep.status}</span>
+      <div class="endpoint-actions">
+        <button onclick="event.stopPropagation();editEndpoint(${i})" title="Edit">
+          <svg viewBox="0 0 16 16" fill="currentColor"><path d="M11.013 1.427a1.75 1.75 0 012.474 0l1.086 1.086a1.75 1.75 0 010 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 01-.927-.928l.929-3.25a1.75 1.75 0 01.445-.758l8.61-8.61zm1.414 1.06a.25.25 0 00-.354 0L3.463 11.1a.25.25 0 00-.064.108l-.558 1.953 1.953-.558a.25.25 0 00.108-.064l8.61-8.61a.25.25 0 000-.353L12.427 2.487z"/></svg>
+        </button>
+        <button onclick="event.stopPropagation();duplicateEndpoint(${i})" title="Duplicate">
+          <svg viewBox="0 0 16 16" fill="currentColor"><path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z"/><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z"/></svg>
+        </button>
+        <button onclick="event.stopPropagation();deleteEndpoint(${i})" title="Delete">
+          <svg viewBox="0 0 16 16" fill="currentColor"><path d="M6.5 1.75a.25.25 0 01.25-.25h2.5a.25.25 0 01.25.25V3h-3V1.75zm4.5 0V3h2.25a.75.75 0 010 1.5H2.75a.75.75 0 010-1.5H5V1.75C5 .784 5.784 0 6.75 0h2.5C10.216 0 11 .784 11 1.75zM4.496 6.675a.75.75 0 10-1.492.15l.66 6.6A1.75 1.75 0 005.41 15h5.18a1.75 1.75 0 001.746-1.575l.66-6.6a.75.75 0 00-1.492-.15l-.66 6.6a.25.25 0 01-.249.225H5.41a.25.25 0 01-.249-.225l-.66-6.6z"/></svg>
+        </button>
+      </div>
+    </div>
+  `).join('');
+
+  const existingItems = list.querySelectorAll('.endpoint-item');
+  existingItems.forEach(el => el.remove());
+  empty.insertAdjacentHTML('beforebegin', items);
+}
+
+function showEditorOrPreview() {
+  const form = document.getElementById('editorForm');
+  const preview = document.getElementById('previewPanel');
+  const header = document.getElementById('editorHeader');
+
+  if (editingIndex >= 0) {
+    form.style.display = 'flex';
+    preview.style.display = 'none';
+    header.textContent = editingIndex < endpoints.length ? 'Edit Endpoint' : 'New Endpoint';
+    return;
+  }
+
+  if (activeIndex >= 0 && activeIndex < endpoints.length) {
+    form.style.display = 'none';
+    preview.style.display = 'block';
+    header.textContent = 'Preview';
+    renderPreview(endpoints[activeIndex]);
+    return;
+  }
+
+  form.style.display = 'flex';
+  preview.style.display = 'none';
+  header.textContent = 'Endpoint Editor';
+  clearForm();
+}
+
+function renderPreview(ep) {
+  const methodEl = document.getElementById('previewMethod');
+  const pathEl = document.getElementById('previewPath');
+  const statusEl = document.getElementById('previewStatus');
+  const bodyEl = document.getElementById('previewBody');
+
+  methodEl.textContent = ep.method;
+  methodEl.className = 'method-badge method-' + ep.method;
+  pathEl.textContent = ep.path;
+
+  const sc = Math.floor(ep.status / 100);
+  statusEl.textContent = ep.status;
+  statusEl.className = 'preview-status s' + sc + 'xx';
+
+  if (!ep.body || ep.body.trim() === '') {
+    bodyEl.innerHTML = '<span style="color:var(--text-dim)">(empty response body)</span>';
+    return;
+  }
+
+  try {
+    const parsed = JSON.parse(ep.body);
+    bodyEl.innerHTML = syntaxHighlight(JSON.stringify(parsed, null, 2));
+  } catch {
+    bodyEl.textContent = ep.body;
+  }
+}
+
+function syntaxHighlight(json) {
+  return escHtml(json).replace(
+    /("(\\u[\da-fA-F]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?|\bnull\b)/g,
+    function(match) {
+      let cls = 'json-number';
+      if (/^"/.test(match)) {
+        cls = /:$/.test(match) ? 'json-key' : 'json-string';
+      } else if (/true|false/.test(match)) {
+        cls = 'json-bool';
+      } else if (/null/.test(match)) {
+        cls = 'json-null';
+      }
+      return '<span class="' + cls + '">' + match + '</span>';
+    }
+  );
+}
+
+function addNewEndpoint() {
+  editingIndex = endpoints.length;
+  activeIndex = -1;
+  clearForm();
+  showEditorOrPreview();
+  renderList();
+  document.getElementById('pathInput').focus();
+}
+
+function clearForm() {
+  document.getElementById('methodSelect').value = 'GET';
+  document.getElementById('pathInput').value = '';
+  document.getElementById('statusInput').value = '200';
+  document.getElementById('bodyEditor').value = '';
+  document.getElementById('jsonError').textContent = '';
+  document.getElementById('saveBtn').textContent = 'Save Endpoint';
+}
+
+function populateForm(ep) {
+  document.getElementById('methodSelect').value = ep.method;
+  document.getElementById('pathInput').value = ep.path;
+  document.getElementById('statusInput').value = ep.status;
+  document.getElementById('bodyEditor').value = ep.body;
+  document.getElementById('jsonError').textContent = '';
+  document.getElementById('saveBtn').textContent = 'Update Endpoint';
+}
+
+function selectEndpoint(i) {
+  if (editingIndex >= 0) return;
+  activeIndex = i;
+  renderList();
+  showEditorOrPreview();
+}
+
+function editEndpoint(i) {
+  editingIndex = i;
+  activeIndex = i;
+  populateForm(endpoints[i]);
+  showEditorOrPreview();
+  renderList();
+}
+
+function duplicateEndpoint(i) {
+  const ep = { ...endpoints[i] };
+  ep.path = ep.path + '-copy';
+  endpoints.push(ep);
+  saveToHash();
+  activeIndex = endpoints.length - 1;
+  renderList();
+  showEditorOrPreview();
+  toast('Endpoint duplicated');
+}
+
+function deleteEndpoint(i) {
+  endpoints.splice(i, 1);
+  saveToHash();
+  if (activeIndex === i) activeIndex = -1;
+  else if (activeIndex > i) activeIndex--;
+  if (editingIndex === i) { editingIndex = -1; clearForm(); }
+  else if (editingIndex > i) editingIndex--;
+  renderList();
+  showEditorOrPreview();
+  toast('Endpoint deleted');
+}
+
+function saveEndpoint() {
+  const method = document.getElementById('methodSelect').value;
+  const path = document.getElementById('pathInput').value.trim();
+  const status = parseInt(document.getElementById('statusInput').value) || 200;
+  const body = document.getElementById('bodyEditor').value;
+
+  if (!path) {
+    document.getElementById('jsonError').textContent = 'Path is required.';
+    return;
+  }
+  if (!path.startsWith('/')) {
+    document.getElementById('jsonError').textContent = 'Path must start with /';
+    return;
+  }
+
+  if (body.trim()) {
+    try { JSON.parse(body); }
+    catch (e) {
+      document.getElementById('jsonError').textContent = 'Invalid JSON: ' + e.message;
+      return;
+    }
+  }
+
+  const ep = { method, path, status, body };
+
+  if (editingIndex < endpoints.length) {
+    endpoints[editingIndex] = ep;
+    activeIndex = editingIndex;
+  } else {
+    endpoints.push(ep);
+    activeIndex = endpoints.length - 1;
+  }
+
+  editingIndex = -1;
+  saveToHash();
+  renderList();
+  showEditorOrPreview();
+  toast('Endpoint saved');
+}
+
+function cancelEdit() {
+  editingIndex = -1;
+  clearForm();
+  showEditorOrPreview();
+  renderList();
+}
+
+function clearAll() {
+  if (!confirm('Delete all endpoints?')) return;
+  endpoints = [];
+  editingIndex = -1;
+  activeIndex = -1;
+  saveToHash();
+  renderList();
+  showEditorOrPreview();
+  toast('All endpoints cleared');
+}
+
+function shareEndpoints() {
+  if (endpoints.length === 0) { toast('Add endpoints first'); return; }
+  const encoded = btoa(JSON.stringify(endpoints));
+  const url = location.origin + location.pathname + '#' + encodeURIComponent(encoded);
+  document.getElementById('shareUrl').value = url;
+  document.getElementById('copyFeedback').textContent = '';
+  openModal('shareModal');
+}
+
+function copyShareUrl() {
+  const input = document.getElementById('shareUrl');
+  input.select();
+  navigator.clipboard.writeText(input.value).then(() => {
+    document.getElementById('copyFeedback').textContent = 'Copied to clipboard!';
+  }).catch(() => {
+    document.execCommand('copy');
+    document.getElementById('copyFeedback').textContent = 'Copied!';
+  });
+}
+
+function exportEndpoints() {
+  if (endpoints.length === 0) { toast('Nothing to export'); return; }
+  const blob = new Blob([JSON.stringify(endpoints, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'mockapi-endpoints.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('Exported ' + endpoints.length + ' endpoint(s)');
+}
+
+function openImport() {
+  document.getElementById('importPath').value = '/api/resource';
+  document.getElementById('importBody').value = '';
+  document.getElementById('importJsonError').textContent = '';
+  openModal('importModal');
+  setTimeout(() => document.getElementById('importBody').focus(), 100);
+}
+
+function importEndpoint() {
+  const path = document.getElementById('importPath').value.trim();
+  const body = document.getElementById('importBody').value.trim();
+
+  if (!path || !path.startsWith('/')) {
+    document.getElementById('importJsonError').textContent = 'Path must start with /';
+    return;
+  }
+  if (!body) {
+    document.getElementById('importJsonError').textContent = 'Paste a JSON response.';
+    return;
+  }
+  try { JSON.parse(body); }
+  catch (e) {
+    document.getElementById('importJsonError').textContent = 'Invalid JSON: ' + e.message;
+    return;
+  }
+
+  endpoints.push({
+    method: 'GET',
+    path,
+    status: 200,
+    body: JSON.stringify(JSON.parse(body), null, 2)
+  });
+  saveToHash();
+  activeIndex = endpoints.length - 1;
+  renderList();
+  showEditorOrPreview();
+  closeModal('importModal');
+  toast('Endpoint imported');
+}
+
+function renderTemplateGrid() {
+  const grid = document.getElementById('templateGrid');
+  grid.innerHTML = TEMPLATES.map((t, i) => `
+    <div class="template-card" onclick="applyTemplate(${i})">
+      <h3>${escHtml(t.name)}</h3>
+      <p>${escHtml(t.desc)}</p>
+    </div>
+  `).join('');
+}
+
+function applyTemplate(i) {
+  const t = TEMPLATES[i];
+  t.endpoints.forEach(ep => endpoints.push({ ...ep }));
+  saveToHash();
+  activeIndex = endpoints.length - 1;
+  renderList();
+  showEditorOrPreview();
+  closeModal('templateModal');
+  toast('Added ' + t.endpoints.length + ' endpoint(s) from "' + t.name + '"');
+}
+
+function openTemplates() { openModal('templateModal'); }
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', function(e) {
+    if (e.target === this) closeModal(this.id);
+  });
+});
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.modal-overlay.open').forEach(el => closeModal(el.id));
+  }
+});
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+function escHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// Tab key in textarea inserts two spaces
+document.getElementById('bodyEditor').addEventListener('keydown', function(e) {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const start = this.selectionStart;
+    const end = this.selectionEnd;
+    this.value = this.value.substring(0, start) + '  ' + this.value.substring(end);
+    this.selectionStart = this.selectionEnd = start + 2;
+  }
+});
+
+// Live JSON validation
+document.getElementById('bodyEditor').addEventListener('input', function() {
+  const err = document.getElementById('jsonError');
+  if (!this.value.trim()) { err.textContent = ''; return; }
+  try { JSON.parse(this.value); err.textContent = ''; }
+  catch (e) { err.textContent = 'JSON: ' + e.message; }
+});
+
+// Drag and drop JSON file import
+document.body.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+document.body.addEventListener('drop', function(e) {
+  e.preventDefault();
+  const file = e.dataTransfer.files[0];
+  if (!file || !file.name.endsWith('.json')) return;
+  const reader = new FileReader();
+  reader.onload = function() {
+    try {
+      const data = JSON.parse(reader.result);
+      if (Array.isArray(data) && data.length && data[0].method && data[0].path) {
+        endpoints = endpoints.concat(data);
+        saveToHash();
+        activeIndex = endpoints.length - 1;
+        renderList();
+        showEditorOrPreview();
+        toast('Imported ' + data.length + ' endpoint(s) from file');
+      } else {
+        document.getElementById('importBody').value = JSON.stringify(data, null, 2);
+        openImport();
+      }
+    } catch (err) { toast('Invalid JSON file'); }
+  };
+  reader.readAsText(file);
+});
+
+init();
+</script>
+</body>
+</html>
